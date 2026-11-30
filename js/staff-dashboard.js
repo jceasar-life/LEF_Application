@@ -9,7 +9,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const date=v=>v?new Date(v).toLocaleString():'—';
 const amount=v=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(v));
 function render(){
- const table=list=>list.length?`<div class="table-wrap"><table><thead><tr><th>APPLICATION ID</th><th>APPLICANT</th><th>SUBMITTED</th><th>AMOUNT</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody>${list.map(a=>`<tr><td>${esc(a.application_id)}</td><td>${a.is_demo?"<strong>TEST — </strong>":""}${esc(a.applicant_name)}</td><td>${esc(date(a.submitted_at))}</td><td>${esc(amount(a.requested_amount))}</td><td><span class="pill ${esc(a.status.replaceAll('_', '-'))}">${esc(statusLabels[a.status]||a.status)}</span></td><td><button class="action-btn" data-review="${esc(a.application_id)}">Open</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="empty-state">No submitted applications available in this page or filter. Applicant drafts are excluded.</p>';
+ const table=list=>list.length?`<div class="table-wrap"><table><thead><tr><th>APPLICATION ID</th><th>APPLICANT</th><th>SUBMITTED</th><th>AMOUNT</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody>${list.map(a=>`<tr><td>${esc(a.application_id)}</td><td>${a.is_demo?"<strong>TEST — </strong>":""}${esc(a.applicant_name)}</td><td>${esc(date(a.submitted_at))}</td><td>${esc(amount(a.requested_amount))}</td><td><span class="pill ${esc(a.status.replaceAll('_', '-'))}">${esc(statusLabels[a.status]||a.status)}</span>${a.awaiting_disclosures?"<div>Disclosures pending</div>":""}</td><td><button class="action-btn" data-review="${esc(a.application_id)}">Open</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="empty-state">No submitted applications available in this page or filter. Applicant drafts are excluded.</p>';
  $('#applications-table').innerHTML=table(rows);
  const pending=rows.filter(a=>['submitted','under_review'].includes(a.status)).sort((a,b)=>new Date(a.submitted_at)-new Date(b.submitted_at));
  $('#review-queue').innerHTML=table(pending);$('#overview-queue').innerHTML=table(pending.slice(0,3));
@@ -32,15 +32,23 @@ async function loadReviewDetails(application) {
  details.textContent = 'Loading submitted details…';
  documents.textContent = 'Loading supporting documents…';
 
- const [detailResult, documentResult] = await Promise.allSettled([
+ const [detailResult, documentResult, ficoResult] = await Promise.allSettled([
   supabase.from('application_details')
    .select('contact_email,contact_phone,monthly_income,employment_history,sources_and_uses')
    .eq('application_id', application.application_id).maybeSingle(),
-  listDocuments(supabase, application.application_id)
+  listDocuments(supabase, application.application_id),
+  // Keep this query separate so a missing new column cannot break the existing
+  // applicant details or document review screen before migration 06 is applied.
+  supabase.from('application_details').select('fico_score')
+   .eq('application_id', application.application_id).maybeSingle()
  ]);
  if (selected !== application || !$('#review-modal').classList.contains('show')) return;
 
  const detail = detailResult.value?.data;
+ showDemoScoring($('#review-scoring'), application, {
+  fico_score: ficoResult.value?.data?.fico_score ?? null,
+  ficoLoadFailed: ficoResult.status === 'rejected' || Boolean(ficoResult.value?.error)
+ });
  if (detailResult.status === 'rejected' || detailResult.value?.error) {
   details.textContent = 'Could not load submitted details.';
  } else if (!detail) {
@@ -114,15 +122,16 @@ async function loadReviewDetails(application) {
 function open(application){
  if(!application)return;
  selected=application;
- $('#modal-name').textContent=(selected.is_demo?'TEST — ':'')+selected.applicant_name;$('#modal-id').textContent=selected.application_id;
+ $('#modal-name').textContent=(selected.is_demo?'TEST — ':'')+selected.applicant_name+(selected.awaiting_disclosures?' — Disclosures pending':'');$('#modal-id').textContent=selected.application_id;
  $('#modal-details').innerHTML=`<div><small>Loan type</small>${esc(selected.loan_type)}</div><div><small>Requested amount</small>${esc(amount(selected.requested_amount))}</div><div><small>Submitted</small>${esc(date(selected.submitted_at))}</div><div><small>Current status</small>${esc(statusLabels[selected.status])}</div>`;
- const choices=nextStatuses(selected.status);$('#new-status').replaceChildren();
+ const choices=nextStatuses(selected.status,selected.awaiting_disclosures);$('#new-status').replaceChildren();
  for(const value of choices)$('#new-status').add(new Option(statusLabels[value],value));
  if(!choices.length)$('#new-status').add(new Option(statusLabels[selected.status],selected.status));
- $('#new-status').disabled=!choices.length;$('#save-review').disabled=!choices.length;$('#decision-reason').value='';$('#review-message').textContent=choices.length?'Enter an applicant-visible reason for this status change.':'This application has a final decision.';
+ $('#new-status').disabled=!choices.length;$('#save-review').disabled=!choices.length;$('#decision-reason').value='';$('#review-message').textContent=selected.awaiting_disclosures?'Preliminary intake only. Final decisions are blocked until disclosures are completed.':choices.length?'Enter an applicant-visible reason for this status change.':'This application has a final decision.';
  $('#review-modal').classList.add('show');$('#close-modal').focus();
+ $('#review-scoring').hidden = true;
+ $('#review-scoring').replaceChildren();
  loadReviewDetails(selected);
- showDemoScoring($('#review-scoring'), selected, supabase);
 }
 function close(){if(busy)return;$('#review-modal').classList.remove('show');selected=null;}
 $('#close-modal').addEventListener('click',close);
@@ -133,7 +142,7 @@ $('#save-review').addEventListener('click',async()=>{
  if(busy||!selected)return;busy=true;$('#save-review').disabled=true;
  try{await changeStatus(supabase,selected.application_id,$('#new-status').value,$('#decision-reason').value);busy=false;close();await load();message.textContent='Status saved through the database workflow.';}
  catch(error){$('#review-message').textContent='Status not confirmed: '+error.message+' Refresh the queue before retrying if the connection was interrupted.';}
- finally{busy=false;$('#save-review').disabled=!selected||!nextStatuses(selected.status).length;}
+ finally{busy=false;$('#save-review').disabled=!selected||!nextStatuses(selected.status,selected.awaiting_disclosures).length;}
 });
 for(const b of document.querySelectorAll('[data-page],[data-go]'))b.addEventListener('click',()=>{
  const page=b.dataset.page||b.dataset.go;

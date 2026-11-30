@@ -44,6 +44,8 @@ async function loadApplications() {
     card.style.cssText = 'background:white;padding:1.25rem;margin:1rem 0;border:1px solid #ddd;border-radius:12px';
     append(card, 'h2', (application.is_demo ? 'TEST · ' : '') + application.loan_type + ' application');
     append(card, 'p', 'Status: ' + (labels.get(application.status) || application.status));
+    const pending = await supabase.from('applications').select('awaiting_disclosures').eq('id',application.id).maybeSingle();
+    if (pending.data?.awaiting_disclosures) append(card, 'p', 'Preliminary review only — official disclosures are pending.');
     append(card, 'p', 'Submitted ' + new Date(application.submitted_at).toLocaleDateString());
     append(card, 'p', 'Reference: ' + application.id);
     const staffMessage = append(card, 'p', 'Checking for a staff message…');

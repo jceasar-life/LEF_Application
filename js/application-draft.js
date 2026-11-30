@@ -37,7 +37,7 @@ async function initialize() {
       set('loanType', state.application.loan_type);
       set('loanAmount', state.application.requested_amount);
       const d = state.details || {};
-      const mapping = {firstName:'first_name', lastName:'last_name', email:'contact_email', phone:'contact_phone', address:'address_line1', addressExtra:'address_line2', city:'city', state:'state_code', zip:'postal_code', monthlyIncome:'monthly_income'};
+      const mapping = {firstName:'first_name', lastName:'last_name', email:'contact_email', phone:'contact_phone', address:'address_line1', addressExtra:'address_line2', city:'city', state:'state_code', zip:'postal_code', monthlyIncome:'monthly_income', ficoScore:'fico_score'};
       for (const [field, column] of Object.entries(mapping)) set(field, d[column]);
       const employment = d.employment_history?.[0] || {};
       set('employmentStatus', employment.status); set('employer', employment.employer);

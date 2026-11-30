@@ -28,6 +28,13 @@ export function createOfficialSubmission({form,getClient,getUser,getState,getPen
   const status = document.getElementById('official-submission-message');
   const display = msg => {status.textContent = msg;};
   let disclosures = [];
+  let preliminary = false;
+  const signerGroup = signer.closest('.field-group');
+  const heading = document.getElementById('official-submission-heading');
+  const description = heading.nextElementSibling;
+  const originalDescription = description.textContent;
+  const hint = signerGroup.querySelector('.field-hint');
+  const originalHint = hint.textContent;
   let finished = false;
   let busy = false;
   const setReady = ready => {
@@ -41,6 +48,12 @@ export function createOfficialSubmission({form,getClient,getUser,getState,getPen
     setReady(false);
     disclosureContainer.replaceChildren();
     disclosures = [];
+    preliminary = false;
+    signerGroup.hidden = false;
+    heading.textContent = 'Application disclosures & electronic signature';
+    description.textContent = originalDescription;
+    hint.textContent = originalHint;
+    submit.textContent = 'Sign & Submit Application';
     if (!getClient() || !getUser()) {
       availability.textContent = 'Sign in to access official submission.';
       return;
@@ -49,6 +62,17 @@ export function createOfficialSubmission({form,getClient,getUser,getState,getPen
     const {data,error} = await getClient().rpc('get_required_disclosures');
     if (error || !validDisclosures(data)) {
       availability.textContent = 'Official submission is not available yet. LIFE Empowerment Fund must approve and configure its required disclosures. You can still save drafts and upload documents.';
+      const available = await getClient().rpc('preliminary_intake_available');
+      if (!available.error && available.data === true) {
+        preliminary = true;
+        signerGroup.hidden = false;
+        heading.textContent = 'Application disclosures & electronic signature';
+        description.textContent = 'Your information and uploaded documents will be sent to LEF staff for preliminary review. You will need to complete approved disclosures later. By typing your name and submitting, you attest that you are sending your application for preliminary review. This does not acknowledge official disclosures or authorize a credit check.';
+        availability.textContent = 'Preliminary intake is available. Official disclosures are pending.';
+        hint.textContent = 'Your typed name will be recorded for preliminary submission only. Official disclosures must be completed later.';
+        submit.textContent = 'Sign & Submit Application';
+        setReady(true);
+      }
       display('');
       return;
     }
@@ -94,7 +118,7 @@ export function createOfficialSubmission({form,getClient,getUser,getState,getPen
     busy=true;
     setReady(false);
     try {
-      if(!disclosures.length) throw new Error('Approved disclosures are not configured.');
+      if(!preliminary && !disclosures.length) throw new Error('Approved disclosures are not configured.');
       checkRequiredFields();
       const name=signer.value.trim();
       if(!validSignerName(name,form.elements.namedItem('firstName').value,form.elements.namedItem('lastName').value)) {
@@ -119,7 +143,8 @@ export function createOfficialSubmission({form,getClient,getUser,getState,getPen
       }
       // Do not silently change a draft during signing. A borrower must save edits first.
       if(getDirty()) throw new Error('You have unsaved changes. Click Save draft, then return here to sign.');
-      if(!window.confirm('Submit this application to LIFE Empowerment Fund for review? You cannot edit it afterward.')) return;
+      if(!window.confirm(preliminary ? 'Record your typed name and send your application and documents for preliminary review? You cannot edit them afterward. Official disclosures must be completed later.' : 'Submit this application to LIFE Empowerment Fund for review? You cannot edit it afterward.')) return;
+      setPending(true);
       const client=getClient();
       const id=current.application.id;
       display('Recording your acknowledgments…');
@@ -130,14 +155,14 @@ export function createOfficialSubmission({form,getClient,getUser,getState,getPen
         if(error) throw error;
       }
       display('Submitting application…');
-      const {data,error}=await client.rpc('submit_application',{p_application_id:id});
+      const {data,error}=await client.rpc(preliminary ? 'submit_preliminary_application' : 'submit_application',preliminary ? {p_application_id:id,p_signer_name:name} : {p_application_id:id});
       if(error) throw error;
       if(data!==id) throw new Error('The server did not confirm the submitted application ID.');
       finished=true;
       clearDirty();
       // Clear UI only after an authenticated backend success response.
-      availability.textContent='Application submitted successfully.';
-      display(`Application ${id} submitted successfully. LIFE Empowerment Fund will contact you after review. Submission is not an approval.`);
+      availability.textContent=preliminary?'Preliminary application received.':'Application submitted successfully.';
+      display(preliminary ? `Application ${id} received for preliminary review. LEF will contact you about the remaining disclosures. This is not an approval.` : `Application ${id} submitted successfully. LIFE Empowerment Fund will contact you after review. Submission is not an approval.`);
       for(const el of form.querySelectorAll('input,select,textarea,button')) el.disabled=true;
       const home=document.createElement('a');
       home.href='./application-status.html';
@@ -150,7 +175,8 @@ export function createOfficialSubmission({form,getClient,getUser,getState,getPen
       display('Submission not completed: '+(err.message || 'Please try again.'));
     } finally {
       busy=false;
-      setReady(disclosures.length > 0);
+      setPending(false);
+      setReady(preliminary || disclosures.length > 0);
     }
   }
   submit.addEventListener('click',submitApplication);

@@ -589,6 +589,25 @@
                 >
               </div>
 
+              <div class="field-group full-width">
+                <label for="fico-score">FICO credit score (optional)</label>
+                <input
+                  class="field"
+                  id="fico-score"
+                  name="ficoScore"
+                  type="number"
+                  inputmode="numeric"
+                  min="300"
+                  max="850"
+                  step="1"
+                  placeholder="e.g., 680"
+                  aria-describedby="fico-hint"
+                >
+                <p class="field-hint" id="fico-hint">
+                  Enter your FICO score if you know it (300–850). This is self-reported, not a verified credit report. This field does not authorize a credit check. Leaving it blank will not prevent you from saving a draft.
+                </p>
+              </div>
+
               <div class="field-group">
                 <label for="expenses">Monthly expenses *</label>
                 <input
@@ -1243,7 +1262,8 @@
         ['Employment status', fieldValue('employment')],
         ['Employer / business', fieldValue('employer')],
         ['Monthly income before taxes', moneyValue('income')],
-        ['Monthly expenses', moneyValue('expenses')]
+        ['Monthly expenses', moneyValue('expenses')],
+        ['Self-reported FICO credit score', fieldValue('fico-score')]
       ]);
 
       const loan = createReviewSection('Loan details', 2);

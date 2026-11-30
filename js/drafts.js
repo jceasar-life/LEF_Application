@@ -1,3 +1,4 @@
+import {parseOptionalFicoScore} from './fico.js';
 // Uses the signed-in user's Supabase client; database policies enforce ownership.
 export function readDraftFields(form) {
   const get = name => String(new FormData(form).get(name) ?? '').trim();
@@ -27,6 +28,7 @@ export function readDraftFields(form) {
       address_line2: get('addressExtra') || null, city: get('city') || null,
       state_code: state || null, postal_code: zip || null,
       monthly_income: nullableNumber('monthlyIncome'),
+      fico_score: parseOptionalFicoScore(get('ficoScore')),
       employment_history: [{status: get('employmentStatus'), employer: get('employer')}],
       business_details: {}, demographics: {},
       sources_and_uses: [{purpose: get('loanPurpose'), description: get('loanDescription'), monthly_expenses: nullableNumber('monthlyExpenses')}]
@@ -62,9 +64,23 @@ export async function saveDraft(client, user, fields, state, submissionKey) {
     .eq('status', 'draft').select('id').single());
   if (!updated) throw new Error('This application is no longer editable. Reload the page.');
   const existing = checked(await client.from('application_details').select('application_id').eq('application_id', state.application.id).maybeSingle());
-  const result = existing
-    ? await client.from('application_details').update(fields.details).eq('application_id', state.application.id).select('application_id').single()
-    : await client.from('application_details').insert({application_id: state.application.id, ...fields.details}).select('application_id').single();
+  const writeDetails = payload => existing
+    ? client.from('application_details').update(payload).eq('application_id', state.application.id).select('application_id').single()
+    : client.from('application_details').insert({application_id: state.application.id, ...payload}).select('application_id').single();
+  let result = await writeDetails(fields.details);
+  // A phased deployment should not break pre-existing no-FICO draft saves.
+  // PostgREST uses PGRST204 for an unrecognized insert/update column; PostgreSQL
+  // uses 42703. Retry only if the new column is missing AND no score was entered.
+  const missingFicoColumn = error => error &&
+    (error.code === '42703' || error.code === 'PGRST204') &&
+    /fico_score/i.test([error.message, error.details, error.hint].filter(Boolean).join(' '));
+  if (missingFicoColumn(result.error)) {
+    if (fields.details.fico_score !== null) {
+      throw new Error('The FICO database column is not installed yet. Ask your database teammate to run migration 06 before saving a reported score.');
+    }
+    const {fico_score, ...existingFields} = fields.details;
+    result = await writeDetails(existingFields);
+  }
   checked(result);
   state.details = fields.details;
   return state.application.id;

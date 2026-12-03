@@ -380,7 +380,7 @@
           <li>Financial information</li>
           <li>Loan details</li>
           <li>Supporting documents</li>
-          <li>Review application</li>
+          <li>Review &amp; sign</li>
         </ol>
       </aside>
       <section class="application-card" aria-label="Application details">
@@ -725,11 +725,20 @@
             </h2>
 
             <p class="section-description">
-              Select documents such as pay stubs or business documentation.
-              Document requirements will be confirmed with LIFE staff.
+              All applicants must upload at least one document in each of the three required categories before submitting.
               Choose a document type, then click Upload selected files to save your selections.
             </p>
 
+            <div class="review-section" aria-labelledby="required-documents-heading">
+              <h3 id="required-documents-heading">Required documents (all three)</h3>
+              <p id="required-document-summary" role="status" aria-live="polite">0 of 3 required categories uploaded.</p>
+              <ul id="required-document-checklist">
+                <li data-required-type="income">Income — Required; not uploaded</li>
+                <li data-required-type="identity">Identification — Required; not uploaded</li>
+                <li data-required-type="business">Business documentation — Required; not uploaded</li>
+              </ul>
+              <p class="field-hint">Other documents are optional and do not replace a required category.</p>
+            </div>
             <div class="document-picker">
               <label for="documents">Choose supporting documents</label>
               <input
@@ -768,10 +777,10 @@
               <label for="document-type">Type for selected files</label>
               <select id="document-type" class="field">
                 <option value="">Select document type</option>
-                <option value="income">Income</option>
-                <option value="identity">Identification</option>
-                <option value="business">Business documentation</option>
-                <option value="other">Other</option>
+                <option value="income">Income (required)</option>
+                <option value="identity">Identification (required)</option>
+                <option value="business">Business documentation (required)</option>
+                <option value="other">Other (optional)</option>
               </select>
             </div>
             <button type="button" class="btn-primary" id="upload-documents" disabled>Upload selected files</button>
@@ -801,6 +810,41 @@
             </p>
 
             <div id="review-content"></div>
+            <section class="review-section" aria-labelledby="demographics-heading">
+              <h3 id="demographics-heading">Demographic information</h3>
+              <p class="section-description">All three fields are required before submission. They are not used to calculate your loan risk score. You can save an incomplete draft.</p>
+              <div class="field-group">
+                <label for="gender">Gender *</label>
+                <select class="field" id="gender" name="gender" required>
+                  <option value="">-Select-</option>
+                  <option value="Female">Female</option>
+                  <option value="Male">Male</option>
+                  <option value="Non-binary">Non-binary</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="race">Race *</label>
+                <select class="field" id="race" name="race" required>
+                  <option value="">-Select-</option>
+                  <option value="American Indian or Alaska Native">American Indian or Alaska Native</option>
+                  <option value="Asian">Asian</option>
+                  <option value="Black or African American">Black or African American</option>
+                  <option value="Native Hawaiian or Other Pacific Islander">Native Hawaiian or Other Pacific Islander</option>
+                  <option value="White">White</option>
+                  <option value="Two or more races">Two or more races</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="ethnicity">Ethnicity *</label>
+                <select class="field" id="ethnicity" name="ethnicity" required>
+                  <option value="">-Select-</option>
+                  <option value="Hispanic">Hispanic</option>
+                  <option value="Non-Hispanic">Non-Hispanic</option>
+                </select>
+              </div>
+            </section>
             <section class="review-section" id="client-preview-submission" hidden>
               <h3>Sign &amp; Submit Application</h3>
               <p>Client Preview. Use a fictional application. This does not submit a real loan application or authorize a credit check.</p>
@@ -820,7 +864,12 @@
               <div class="field-group">
                 <label for="official-signer-name">Electronic signature — full legal name *</label>
                 <input class="field" id="official-signer-name" type="text" maxlength="200" autocomplete="name" placeholder="Type your first and last name">
-                <p class="field-hint">You can enter your name now. Your signature is recorded only after approved disclosures are acknowledged and the application is successfully submitted.</p>
+                <p class="field-hint">Your typed name is recorded with your disclosure acknowledgments when you submit.</p>
+              </div>
+              <div class="field-group">
+                <label for="application-date">Application date</label>
+                <input class="field" id="application-date" type="text" readonly>
+                <p class="field-hint">The actual acknowledgment and submission times are recorded by the server.</p>
               </div>
               <button type="button" class="btn-primary" id="submit-official" disabled>Sign & Submit Application</button>
               <p id="official-submission-message" class="status-message" role="status" aria-live="polite"></p>
@@ -866,7 +915,7 @@
       'Financial information',
       'Loan details',
       'Supporting documents',
-      'Review application'
+      'Review & sign'
     ];
 
     const maxFileSize = 5 * 1024 * 1024;
@@ -897,6 +946,15 @@
     });
     document.addEventListener('lef:uploaded-documents', function(event) {
       uploadedDocuments = event.detail.documents;
+      const labels = {income:'Income', identity:'Identification', business:'Business documentation'};
+      let complete = 0;
+      for (const item of document.querySelectorAll('[data-required-type]')) {
+        const type = item.dataset.requiredType;
+        const uploaded = uploadedDocuments.some(doc => doc.document_type === type);
+        if (uploaded) complete++;
+        item.textContent = `${labels[type]} — ${uploaded ? 'Uploaded' : 'Required; not uploaded'}`;
+      }
+      document.getElementById('required-document-summary').textContent = `${complete} of 3 required categories uploaded.`;
       if (currentStep === steps.length - 1) buildReview();
     });
 

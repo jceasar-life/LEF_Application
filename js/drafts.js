@@ -30,7 +30,11 @@ export function readDraftFields(form) {
       monthly_income: nullableNumber('monthlyIncome'),
       fico_score: parseOptionalFicoScore(get('ficoScore')),
       employment_history: [{status: get('employmentStatus'), employer: get('employer')}],
-      business_details: {}, demographics: {},
+      business_details: {}, demographics: {
+        gender: get('gender') || null,
+        race: get('race') || null,
+        ethnicity: get('ethnicity') || null
+      },
       sources_and_uses: [{purpose: get('loanPurpose'), description: get('loanDescription'), monthly_expenses: nullableNumber('monthlyExpenses')}]
     }
   };

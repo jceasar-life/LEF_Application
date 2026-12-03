@@ -39,10 +39,13 @@ test('draft field mapping saves a score and preserves optional no-score drafts',
     const values = {
       firstName:'Test', lastName:'Borrower', email:'test@example.org',
       loanType:'Personal', loanAmount:'1000', state:'TX', zip:'75935',
-      monthlyIncome:'2500', monthlyExpenses:'1250', ficoScore:'680'
+      monthlyIncome:'2500', monthlyExpenses:'1250', ficoScore:'680',
+      gender:'Female', race:'Asian', ethnicity:'Non-Hispanic'
     };
     const completed = readDraftFields({values});
     assert.equal(completed.details.fico_score, 680);
+    assert.deepEqual(completed.details.demographics,{gender:'Female',race:'Asian',ethnicity:'Non-Hispanic'});
+    assert.deepEqual(readDraftFields({values:{...values,gender:'',race:'',ethnicity:''}}).details.demographics,{gender:null,race:null,ethnicity:null});
     assert.equal(completed.details.monthly_income, 2500);
     assert.equal(completed.application.requested_amount, 1000);
     assert.equal(readDraftFields({values:{...values, ficoScore:''}}).details.fico_score, null);

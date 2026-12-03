@@ -54,11 +54,11 @@ const { data, error } = await supabase.rpc('list_application_queue', {
 });
 ```
 
-Queue excludes drafts; dates use [p_from inclusive, p_to exclusive). Order: submission date descending then application UUID. Reviewers see their assigned applications; admins see all. Changing filters resets pagination offset. A visible draft in a direct detail query does not mean it should appear in the submitted queue.
+Queue excludes drafts; dates use [p_from inclusive, p_to exclusive). Order: submission date descending then application UUID. After migration 08, all reviewers and admins see all submitted applications; assignment is not required. Changing filters resets pagination offset. A visible draft in a direct detail query does not mean it should appear in the submitted queue.
 
 Read detail tables by application_id through normal client queries. All reads retain RLS. Fetch application_details, documents and application_status_history separately to avoid frontend relationship-name ambiguity. Fetch risk_evaluations only for staff; applicants must not see internal scores. No evaluation row means "not evaluated", never invent a result.
 
-Download files with `supabase.storage.from('lef-documents').download(storagePath)` using the signed-in session. If using short-lived signed URLs, treat them as bearer links: don't store them in database rows, email them or log them. They can remain usable until expiry even if assignment changes; authenticated download better reflects current access.
+Download files with `supabase.storage.from('lef-documents').download(storagePath)` using the signed-in session. If using short-lived signed URLs, treat them as bearer links: don't store them in database rows, email them or log them. They can remain usable until expiry even if staff permissions change; authenticated download better reflects current access.
 
 ```js
 await supabase.rpc('update_application_status', {
@@ -72,9 +72,6 @@ Proposed allowed transitions: submitted -> under_review; under_review -> approve
 ## Admin-only management
 
 ```js
-await supabase.rpc('assign_reviewer', {
- p_application_id: applicationId, p_reviewer_id: reviewerUserId // null unassigns
-});
 await supabase.rpc('set_staff_role', {
  p_user_id: existingAuthUserId, p_role: 'reviewer', p_enabled: true
 });
@@ -86,6 +83,6 @@ Read audit_events through the signed-in admin session, ordered by occurred_at an
 
 ## Required integration evidence
 
-Use fictional data: applicant A cannot read/write B; reviewer can read only assigned application; admin can read both; signed-out calls fail; incomplete submission fails; completed approved-config submission succeeds exactly once; status transition/history works; uploading own draft works; uploading another user's/submitted draft fails; owner/assigned reviewer/admin can download; unassigned users cannot. Test MIME/size rejection and error display. Verify direct private file URLs cannot be opened publicly. Never test with the service key, which bypasses RLS.
+Use fictional data: applicant A cannot read/write B; all authorized reviewers and admins can read both submitted applications without assignment; signed-out calls fail; incomplete submission fails; completed approved-config submission succeeds exactly once; status transition/history works; uploading own draft works; uploading another user's/submitted draft fails; owner/any authorized reviewer/admin can download submitted application documents; unrelated borrowers cannot. Test MIME/size rejection and error display. Verify direct private file URLs cannot be opened publicly. Never test with the service key, which bypasses RLS.
 
 No new tables were added. Store migrations in the team's repo in numbered order after the original baseline; don't automatically rerun baseline scripts against the existing project.

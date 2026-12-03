@@ -10,7 +10,7 @@
 
 ## Removed/disabled to avoid nonfunctional or duplicated features
 - No duplicate `staff-dashboard.html` or `staff-review.html`; `staff.html` is the single live staff page.
-- Removed unassigned/claim panel: missing `list_unassigned_applications` and `claim_application` RPCs. Existing `assign_reviewer` is an admin-only backend function; administrators must assign reviewers through an authorized workflow.
+- Removed unassigned/claim panel: missing `list_unassigned_applications` and `claim_application` RPCs. Migration 08 replaces assignment-based access with a shared staff queue and revokes the old assignment RPC.
 - Removed score adjustment persistence: missing `list_demo_score_history` and `save_demo_score_adjustment` RPCs. Experimental scoring is ephemeral and cannot alter credit decisions.
 - DocuSign buttons disabled: `docusign-demo-sign` Edge Function was not supplied.
 - Kept a separate, clearly labeled administration prototype at `admin-demo.html`. It is not authorization-protected and must not be linked into a production app.
@@ -30,7 +30,7 @@ Browse `http://localhost:8000/`. The staff page is `http://localhost:8000/staff.
 2. Confirm email authentication settings and authorized redirect URLs in Supabase.
 3. Configure a **private** `lef-documents` storage bucket and verify all Storage and table RLS policies with at least two applicant accounts plus reviewer/admin accounts.
 4. Demo migration 05 has an embedded test-user UUID and only permits that test account to submit. Review/reconfigure it for your test environment; it does NOT implement official submissions. Do not expose real applicant data to test users.
-5. Assign a reviewer via a trusted admin operation before expecting reviewer-only staff queues to show submitted records.
+5. Apply migrations 08 then 09 (see `FINAL_INTAKE_HANDOFF.md`); every authorized reviewer and admin sees all submitted records.
 6. The actual scoring engine is NOT linked to real applicant financial data and has not been approved for automated lending decisions. No real credit approvals should be based on this demo.
 7. Email delivery and DocuSign are not implemented by this package. Status messages are visible to the signed-in applicant in the app; they are not sent by email.
 
@@ -40,7 +40,7 @@ Browse `http://localhost:8000/`. The staff page is `http://localhost:8000/staff.
 - Upload/download works with private test files.
 - Demo submission appears in a staff-accessible queue.
 - A second borrower cannot access the first person's records.
-- Reviewer can view only authorized records; a nonstaff user cannot read staff data even via direct API calls.
+- Every authorized reviewer and admin can view all submitted records without assignment; a nonstaff borrower cannot access another borrower’s records.
 - Staff status transition and reason display in the borrower's status page.
 - Scoring sample only runs for `is_demo=true` records and is clearly marked as not saved.
 

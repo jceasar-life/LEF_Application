@@ -8,31 +8,31 @@ const sampleApplications = [
   {
     id: "LEF-2026-1048", name: "Maria Johnson", email: "maria@example.com",
     date: "Nov 2, 2026", amount: "$5,000", purpose: "Education expenses",
-    status: "Submitted", assigned: "Jordan Smith",
+    status: "Submitted",
     note: "", message: ""
   },
   {
     id: "LEF-2026-1047", name: "David Williams", email: "david@example.com",
     date: "Nov 1, 2026", amount: "$3,500", purpose: "Vehicle repairs",
-    status: "Under Review", assigned: "Jordan Smith",
+    status: "Under Review",
     note: "Reviewing submitted income information.", message: ""
   },
   {
     id: "LEF-2026-1046", name: "Ashley Brown", email: "ashley@example.com",
     date: "Oct 30, 2026", amount: "$2,000", purpose: "Emergency expenses",
-    status: "Additional Info Needed", assigned: "Jordan Smith",
+    status: "Additional Info Needed",
     note: "Waiting for supporting documentation.", message: "Please sign in to your account and provide the requested information."
   },
   {
     id: "LEF-2026-1045", name: "Michael Davis", email: "michael@example.com",
     date: "Oct 28, 2026", amount: "$4,000", purpose: "Housing expenses",
-    status: "Approved", assigned: "Jordan Smith",
+    status: "Approved",
     note: "Decision recorded after staff review.", message: "Your application has been approved."
   },
   {
     id: "LEF-2026-1044", name: "Sofia Garcia", email: "sofia@example.com",
     date: "Oct 26, 2026", amount: "$1,500", purpose: "Medical-related expenses",
-    status: "Declined", assigned: "Jordan Smith",
+    status: "Declined",
     note: "Demo decision record.", message: "A decision has been made on your application. Please sign in to view the result."
   }
 ];
@@ -216,7 +216,7 @@ function openReview(id) {
     <div><small>Email</small>${escapeHTML(app.email)}</div>
     <div><small>Requested amount</small>${escapeHTML(app.amount)}</div>
     <div><small>Purpose</small>${escapeHTML(app.purpose)}</div>
-    <div><small>Assigned staff</small>${escapeHTML(app.assigned)}</div>
+    <div><small>Review access</small>All authorized staff</div>
   `;
   $("#new-status").value = app.status;
   $("#internal-note").value = app.note || "";

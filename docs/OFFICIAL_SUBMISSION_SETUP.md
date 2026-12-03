@@ -1,3 +1,5 @@
+> **December 2 update:** Follow `FINAL_INTAKE_HANDOFF.md` and migrations 08 then 09 instead of the historical template/setup steps below.
+
 # LEF official submission — implementation handoff
 
 ## What this patch does

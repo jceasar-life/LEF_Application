@@ -1,3 +1,5 @@
+> **December 2 update:** Existing LEF project owners should follow `../../docs/FINAL_INTAKE_HANDOFF.md` and apply migrations 08 then 09 only after verifying migrations 03–07. The supplied migration 02 and old rollback test file are incomplete; do not use this ZIP to rebuild a new database.
+
 # LIFE database finishing package
 
 This package extends your EXISTING ten-table Supabase database. No new application tables are added. Your accounts, roles and test applications are preserved. Do not rerun the original four-table or ten-table scripts.

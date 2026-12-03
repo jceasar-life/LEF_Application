@@ -22,7 +22,7 @@ async function load(){
  const run=++generation;busy=true;rows=[];render();message.textContent='Loading applications…';
  try{
  const result=await fetchQueue(supabase,{search:$('#application-search').value,status:$('#status-filter').value,offset});
- if(run!==generation)return;rows=result;message.textContent='Live submitted applications loaded. Drafts are excluded.';
+ if(run!==generation)return;rows=result;message.textContent='Shared staff queue: all submitted applications are available to authorized staff. Applicant drafts are excluded.';
  }catch(error){if(run!==generation)return;message.textContent='Unable to load staff queue: '+error.message+' Staff permission and the database queue function are required.';}
  finally{if(run===generation){busy=false;render();}}
 }

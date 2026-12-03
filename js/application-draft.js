@@ -39,6 +39,7 @@ async function initialize() {
       const d = state.details || {};
       const mapping = {firstName:'first_name', lastName:'last_name', email:'contact_email', phone:'contact_phone', address:'address_line1', addressExtra:'address_line2', city:'city', state:'state_code', zip:'postal_code', monthlyIncome:'monthly_income', ficoScore:'fico_score'};
       for (const [field, column] of Object.entries(mapping)) set(field, d[column]);
+      for (const key of ['gender','race','ethnicity']) set(key, d.demographics?.[key] ?? '');
       const employment = d.employment_history?.[0] || {};
       set('employmentStatus', employment.status); set('employer', employment.employer);
       const use = d.sources_and_uses?.[0] || {};
@@ -211,7 +212,7 @@ uploadButton.addEventListener('click', async () => {
 
 // Official submission is a separate workflow. No test-submission or
 // browser-only e-signature can change the status of a real application.
-import {createOfficialSubmission, validSignerName} from './official-submission.js';
+import {createOfficialSubmission, validSignerName, missingDocumentTypes, validateDemographics} from './official-submission.js';
 import {submitDemo} from './submission.js';
 const officialSubmission = createOfficialSubmission({
   form,
@@ -221,11 +222,7 @@ const officialSubmission = createOfficialSubmission({
   getPending: () => pending,
   setPending: value => { pending = value; },
   getDirty: () => dirty,
-  clearDirty: () => { dirty = false; },
-  saveDraft: async () => {
-    const fields = readDraftFields(form);
-    return saveDraft(client, user, fields, state, draftKey());
-  },
+  clearDirty: () => { dirty = false; keys.delete(user.id); try {sessionStorage.removeItem(`lef-draft-submission:${user.id}`);} catch {} },
   listDocuments: async applicationId => listDocuments(client, applicationId)
 });
 
@@ -247,6 +244,12 @@ previewButton.addEventListener('click', async () => {
     previewMessage.textContent = 'Save your draft and upload or remove any selected files before submitting.';
     return;
   }
+  try {
+    validateDemographics(form);
+  } catch (error) {
+    previewMessage.textContent = error.message;
+    return;
+  }
   if (!previewAcknowledgment.checked) {
     previewMessage.textContent = 'Please acknowledge the sample application first.';
     previewAcknowledgment.focus();
@@ -265,6 +268,8 @@ previewButton.addEventListener('click', async () => {
   controls.forEach(control => { control.disabled = true; });
   previewMessage.textContent = 'Submitting sample application…';
   try {
+    const missing = missingDocumentTypes(await listDocuments(client,id));
+    if (missing.length) throw new Error('Upload all required categories: '+missing.join(', '));
     await submitDemo(client, id);
   } catch (error) {
     controls.forEach((control, index) => { control.disabled = disabled[index]; });
@@ -274,6 +279,8 @@ previewButton.addEventListener('click', async () => {
     pending = false;
   }
   dirty = false;
+  keys.delete(user.id);
+  try {sessionStorage.removeItem(`lef-draft-submission:${user.id}`);} catch {}
   signout.disabled = false;
   previewMessage.textContent = `Sample application submitted. Reference: ${id}`;
   document.getElementById('preview-status-link').hidden = false;
